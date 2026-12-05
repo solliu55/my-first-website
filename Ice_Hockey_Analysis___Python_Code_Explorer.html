@@ -1,0 +1,2534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="briefing">
+  <title>World Hockey League Power Rankings &amp; Matchup Prediction Engine — Sophia Liu</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Briefing style tokens */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --tertiary: #785008;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      --font-headline: 'Source Serif 4', serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* 2. Shared foundation tokens */
+      --positive: #2b6e52;
+      --warning: #b84a39;
+      --focus: #1f4e5f;
+
+      /* Dashboard / Data Explorer type scale */
+      --display-size: clamp(1.85rem, 1.4rem + 1.3vw, 2.5rem);
+      --headline-size: clamp(1.3rem, 1.1rem + 0.6vw, 1.65rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.2rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+
+      /* Code viewer semantic tokens */
+      --code-bg: #17181a;
+      --code-surface: #202327;
+      --code-border: #31353b;
+      --code-text: #eef0f2;
+      --code-muted: #98a0aa;
+      --code-kw: #f2b705;
+      --code-str: #7ccba2;
+      --code-fn: #8bc6e0;
+      --code-num: #f0a875;
+      --code-comment: #858d97;
+      --code-hl-bg: #3f3414;
+
+      /* Soft badge backgrounds harmonized with Briefing */
+      --chip-gold-bg: #f5e6c4;
+      --chip-pine-bg: #e3f0ea;
+      --chip-brick-bg: #f8e6e3;
+      --chip-slate-bg: #e5eef1;
+      --btn-secondary-border: #c8c4b8;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-xl);
+      padding: var(--space-lg) var(--space-lg) var(--space-3xl);
+      max-width: 1240px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2.5px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Briefing Dossier Treatments */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.1875rem 0.5rem;
+      border-radius: var(--badge-radius);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    h1.title {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.08;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    h2.section-title {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    h3.card-title {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+      color: var(--secondary);
+      margin: var(--space-sm) 0 0;
+      max-width: 72ch;
+      line-height: 1.5;
+    }
+    .prose {
+      max-width: 68ch;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .prose-muted {
+      color: var(--on-surface-variant);
+      font-size: 0.9375rem;
+      margin: 0;
+    }
+
+    /* Jump navigation bar */
+    .nav-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding-top: var(--space-sm);
+      border-top: 1px solid var(--outline-variant);
+    }
+    .nav-jump {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      min-height: 44px;
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      text-decoration: none;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .nav-jump:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .nav-jump .index-num {
+      color: var(--secondary);
+      font-weight: 600;
+    }
+
+    /* Figure cards & KPI strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .kpi-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .kpi-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+    }
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.5rem, 1.25rem + 0.8vw, 1.9rem);
+      line-height: 1.1;
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+    }
+    .kpi-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+    }
+
+    /* Section grid layouts */
+    .section-block {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .split-layout-matchups {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .split-layout-equal {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+      align-items: stretch;
+    }
+    .split-layout-code {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Controls & Inputs */
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: flex-end;
+      margin-bottom: var(--space-md);
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      flex: 1 1 170px;
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+    }
+    .text-input, .select-input {
+      height: 44px;
+      padding: 0 var(--space-md);
+      border: 1px solid var(--btn-secondary-border);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      width: 100%;
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+    .select-input {
+      padding-right: var(--space-xl);
+    }
+    .text-input:hover, .select-input:hover {
+      border-color: var(--outline);
+    }
+
+    /* Buttons & Filter Chips */
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      border: 1px solid var(--btn-secondary-border);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .btn.active, .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      font-size: 0.8125rem;
+    }
+
+    /* Matchup cards / table */
+    .matchup-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-height: 600px;
+      overflow-y: auto;
+      padding-right: var(--space-xs);
+    }
+    .matchup-row {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1.3fr) 74px minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: center;
+      padding: var(--space-sm) var(--space-md);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      font-family: inherit;
+      color: inherit;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .matchup-row:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .matchup-row.selected {
+      background: var(--surface-container);
+      border-color: var(--secondary);
+      box-shadow: inset 3px 0 0 var(--secondary);
+    }
+    .game-id-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-weight: 600;
+    }
+    .teams-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .teams-main {
+      font-weight: 600;
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+    }
+    .teams-sub {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+    }
+    .diff-badge {
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      color: var(--secondary);
+    }
+    .prob-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .prob-bar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .prob-track {
+      height: 8px;
+      border-radius: 2px;
+      background: var(--data-2);
+      overflow: hidden;
+      display: flex;
+    }
+    .prob-fill-home {
+      background: var(--data-1);
+      height: 100%;
+      transition: width var(--dur-short) var(--ease-out);
+    }
+
+    /* Matchup Inspector & Simulator Panel */
+    .inspector-box {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .inspector-banner {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md);
+      border-radius: 0 0 var(--rounded) var(--rounded);
+    }
+    .versus-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: var(--space-sm);
+      align-items: center;
+      margin: var(--space-sm) 0;
+    }
+    .team-pillar {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .team-pillar.away {
+      text-align: right;
+    }
+    .team-pillar-role {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .team-pillar-name {
+      font-family: var(--font-headline);
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--on-surface);
+      line-height: 1.15;
+    }
+    .team-pillar-rank {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+    }
+    .vs-divider {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      padding: var(--space-xs) var(--space-sm);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+    }
+    .sim-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .sim-stat {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .sim-stat-label {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+    .sim-stat-val {
+      font-family: var(--font-headline);
+      font-size: 1.4rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      margin-top: 2px;
+    }
+
+    /* Tables */
+    .table-scroll {
+      overflow-x: auto;
+      border-top: var(--section-rule);
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    table.data-table thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--section-rule);
+      background: var(--surface-container-low);
+      white-space: nowrap;
+    }
+    table.data-table thead th.num {
+      text-align: right;
+    }
+    .sort-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      color: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 32px;
+    }
+    .sort-btn:hover, .sort-btn.active-sort {
+      color: var(--secondary);
+    }
+    table.data-table tbody td {
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: 1px solid var(--outline-variant);
+      vertical-align: middle;
+    }
+    table.data-table tbody tr:hover {
+      background: var(--surface-container);
+    }
+    td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    .team-name-cell {
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .tag-chip {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: var(--rounded);
+      font-variant-numeric: tabular-nums;
+    }
+    .tag-gold { background: var(--chip-gold-bg); color: var(--tertiary); }
+    .tag-pine { background: var(--chip-pine-bg); color: var(--positive); }
+    .tag-brick { background: var(--chip-brick-bg); color: var(--warning); }
+    .tag-slate { background: var(--chip-slate-bg); color: var(--secondary); }
+
+    /* Mini diverging bar inside ranking table */
+    .mini-div-bar {
+      width: 110px;
+      height: 10px;
+      background: var(--surface-container);
+      position: relative;
+      border-radius: 2px;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .mini-div-zero {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: var(--outline);
+    }
+    .mini-div-fill {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      border-radius: 1px;
+    }
+
+    /* Chart containers */
+    .chart-wrap {
+      position: relative;
+      min-height: 380px;
+      width: 100%;
+    }
+    .chart-wrap-tall {
+      position: relative;
+      min-height: 440px;
+      width: 100%;
+    }
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-sm);
+    }
+    .chart-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+    }
+
+    /* Aside / Callout */
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md);
+      border-radius: 0 0 var(--rounded) var(--rounded);
+    }
+
+    /* Pipeline Stepper */
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+    .pipeline-step {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .pipeline-step:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .pipeline-step.active {
+      border-color: var(--secondary);
+      background: var(--surface-container);
+      box-shadow: inset 0 3px 0 var(--primary-container);
+    }
+    .step-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--on-surface);
+    }
+    .step-desc {
+      font-size: 0.85rem;
+      color: var(--on-surface-variant);
+      line-height: 1.45;
+    }
+
+    /* Model Comparison Strip */
+    .model-compare-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+
+    /* Code Viewer */
+    .code-viewer-card {
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: var(--rounded-lg);
+      border: 1px solid var(--code-border);
+      overflow: hidden;
+    }
+    .code-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      background: var(--code-surface);
+      border-bottom: 1px solid var(--code-border);
+      padding: var(--space-xs) var(--space-sm);
+      gap: var(--space-xs);
+    }
+    .code-tab {
+      background: transparent;
+      color: var(--code-muted);
+      border: 1px solid transparent;
+      border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-sm);
+      min-height: 38px;
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .code-tab:hover {
+      color: var(--code-text);
+      background: var(--code-bg);
+    }
+    .code-tab.active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+    .code-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--code-surface);
+      border-bottom: 1px solid var(--code-border);
+    }
+    .code-meta-info {
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      color: var(--code-muted);
+    }
+    .code-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .code-search-input {
+      height: 36px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--code-border);
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      width: 190px;
+    }
+    .code-copy-btn {
+      height: 36px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--code-border);
+      background: var(--code-bg);
+      color: var(--code-text);
+      font-family: var(--font-label);
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .code-copy-btn:hover {
+      border-color: var(--primary-container);
+      color: var(--primary-container);
+    }
+    .code-body {
+      max-height: 500px;
+      overflow: auto;
+      padding: var(--space-md) 0;
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      line-height: 1.55;
+    }
+    .code-line {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      padding: 0 var(--space-md) 0 var(--space-xs);
+    }
+    .code-line.highlighted-line {
+      background: var(--code-hl-bg);
+    }
+    .line-num {
+      color: var(--code-comment);
+      text-align: right;
+      padding-right: var(--space-md);
+      user-select: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .line-text {
+      white-space: pre;
+      overflow-x: visible;
+    }
+    .tok-kw { color: var(--code-kw); font-weight: 500; }
+    .tok-str { color: var(--code-str); }
+    .tok-fn { color: var(--code-fn); }
+    .tok-num { color: var(--code-num); }
+    .tok-com { color: var(--code-comment); font-style: italic; }
+    .tok-match {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: 2px;
+      padding: 0 2px;
+    }
+
+    /* Feature Dictionary list */
+    .feature-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .feature-item {
+      border-bottom: 1px solid var(--outline-variant);
+      padding-bottom: var(--space-sm);
+    }
+    .feature-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .feature-code-name {
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--secondary);
+    }
+    .feature-desc {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+      line-height: 1.45;
+    }
+
+    /* Empty state */
+    .empty-state {
+      padding: var(--space-xl);
+      text-align: center;
+      border: 1px dashed var(--outline-variant);
+      border-radius: var(--rounded);
+      color: var(--on-surface-variant);
+    }
+
+    /* Footer */
+    .sources-footer {
+      border-top: var(--section-rule);
+      padding-top: var(--space-md);
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    /* Responsive breakpoints */
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split-layout-matchups,
+      .split-layout-equal,
+      .split-layout-code { grid-template-columns: 1fr; }
+      .pipeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .model-compare-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid { padding: var(--space-md); gap: var(--space-lg); }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .pipeline-grid { grid-template-columns: 1fr; }
+      .matchup-row { grid-template-columns: 44px minmax(0, 1fr) 64px; }
+      .matchup-row .prob-bar-wrap { grid-column: 1 / -1; }
+      .sim-metrics { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+
+    <!-- Header Dossier -->
+    <header>
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">WHL 2025 · ML BRIEFING</span>
+          <span class="dossier-meta">SOPHIA LIU · PREDICTIVE ANALYTICS DOSSIER</span>
+        </div>
+        <span class="dossier-meta">32 NATIONAL TEAMS · 16 R1 MATCHUPS · PYTHON + GEMINI</span>
+      </div>
+
+      <h1 class="title">World Hockey League Power Rankings &amp; Matchup Prediction Engine</h1>
+      <p class="standfirst">
+        An end-to-end machine learning pipeline evaluating 32 national hockey programs via empty-net adjusted expected goals, home/away split profiles, gradient-boosted regression, and offensive line disparity analysis.
+      </p>
+
+      <nav class="nav-strip" aria-label="Dashboard sections">
+        <a href="#matchups" class="nav-jump"><span class="index-num">01</span> Round 1 Predictions &amp; Simulator</a>
+        <a href="#rankings" class="nav-jump"><span class="index-num">02</span> 32-Team Power Rankings</a>
+        <a href="#disparity" class="nav-jump"><span class="index-num">03</span> Line Disparity Analysis</a>
+        <a href="#pipeline-code" class="nav-jump"><span class="index-num">04</span> Models &amp; Python Code Viewer</a>
+      </nav>
+    </header>
+
+    <!-- Headline KPI Strip -->
+    <section aria-label="Headline model findings" class="kpi-grid">
+      <div class="figure-card kpi-card">
+        <div class="kpi-label"><span>#1 Overall Power Rank</span><span class="index-num">01</span></div>
+        <div class="kpi-value">Brazil (+0.874)</div>
+        <div class="kpi-sub">Home +1.249 · Away +0.500 Exp. Diff</div>
+      </div>
+      <div class="figure-card kpi-card">
+        <div class="kpi-label"><span>Strongest R1 Favorite</span><span class="index-num">02</span></div>
+        <div class="kpi-value">Netherlands 77.62%</div>
+        <div class="kpi-sub">vs. Mongolia · +1.89 Pred. Goal Diff</div>
+      </div>
+      <div class="figure-card kpi-card">
+        <div class="kpi-label"><span>Closest R1 Toss-Up</span><span class="index-num">03</span></div>
+        <div class="kpi-value">Vietnam 50.85%</div>
+        <div class="kpi-sub">vs. Serbia (#12) · +0.02 Pred. Diff</div>
+      </div>
+      <div class="figure-card kpi-card">
+        <div class="kpi-label"><span>Peak Line Disparity</span><span class="index-num">04</span></div>
+        <div class="kpi-value">Guatemala 1.362×</div>
+        <div class="kpi-sub">2.82 vs. 2.07 xGF/60 · Rank #14</div>
+      </div>
+    </section>
+
+    <!-- SECTION 01: Interactive Match Predictions & Simulator -->
+    <section id="matchups" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">01 · MATCH PREDICTIONS</span>
+          <span class="dossier-meta">LOGISTIC-CALIBRATED GRADIENT BOOSTING · 16 ROUND 1 GAMES</span>
+        </div>
+        <span class="dossier-meta">SOURCE: FINAL_MATCH_PREDICTION.PDF</span>
+      </div>
+
+      <h2 class="section-title">Round 1 forecasts favor every home squad, but home-ice skew creates razor-thin toss-ups</h2>
+      <p class="prose-muted">
+        Select any of the 16 scheduled Round 1 games on the left to inspect its calibrated goal differential and win probability, or use the Head-to-Head Simulator on the right to test custom matchups across all 32 teams.
+      </p>
+
+      <div class="split-layout-matchups">
+        <!-- Left: 16 Round 1 Games -->
+        <div class="figure-card">
+          <div class="controls-row">
+            <div class="field-group">
+              <label for="matchup-search" class="field-label">Filter by Team</label>
+              <input id="matchup-search" type="text" class="text-input" placeholder="e.g. Brazil, Serbia, USA" oninput="renderMatchupList()">
+            </div>
+            <div class="field-group">
+              <label for="matchup-sort" class="field-label">Sort Order</label>
+              <select id="matchup-sort" class="select-input" onchange="renderMatchupList()">
+                <option value="game">Schedule Order (Game 1–16)</option>
+                <option value="prob-desc">Home Win Prob (High → Low)</option>
+                <option value="prob-asc">Closest Toss-Up First</option>
+                <option value="diff-desc">Predicted Goal Diff (High → Low)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-group" style="margin-bottom: var(--space-md);" role="group" aria-label="Confidence tier filter">
+            <button type="button" class="btn btn-sm active" id="chip-all" onclick="setMatchupFilter('all')">All 16 Games</button>
+            <button type="button" class="btn btn-sm" id="chip-heavy" onclick="setMatchupFilter('heavy')">Strong Favorite (≥70%)</button>
+            <button type="button" class="btn btn-sm" id="chip-mid" onclick="setMatchupFilter('mid')">Moderate Edge (60–69.9%)</button>
+            <button type="button" class="btn btn-sm" id="chip-close" onclick="setMatchupFilter('close')">Contested (&lt;60%)</button>
+          </div>
+
+          <div id="matchup-list" class="matchup-list" role="listbox" aria-label="Round 1 matchups"></div>
+        </div>
+
+        <!-- Right: Inspector & Custom Head-to-Head Simulator -->
+        <div class="figure-card inspector-box">
+          <div class="dossier-bar" style="margin-bottom: 0;">
+            <div class="dossier-bar-left">
+              <span class="index-num">INSPECTOR</span>
+              <span id="sim-mode-badge" class="tag-chip tag-pine">Official R1 Forecast</span>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="swapSimulatorTeams()">Swap Home/Away</button>
+          </div>
+
+          <div class="controls-row" style="margin-bottom: 0;">
+            <div class="field-group">
+              <label for="sim-home-select" class="field-label">Home Team</label>
+              <select id="sim-home-select" class="select-input" onchange="onSimulatorChange()"></select>
+            </div>
+            <div class="field-group">
+              <label for="sim-away-select" class="field-label">Away Team</label>
+              <select id="sim-away-select" class="select-input" onchange="onSimulatorChange()"></select>
+            </div>
+          </div>
+
+          <div class="inspector-banner">
+            <div class="versus-grid">
+              <div class="team-pillar">
+                <span class="team-pillar-role">Home Ice</span>
+                <span id="insp-home-name" class="team-pillar-name">Brazil</span>
+                <span id="insp-home-rank" class="team-pillar-rank">Rank #1 · Home Exp +1.249</span>
+              </div>
+              <span class="vs-divider">VS</span>
+              <div class="team-pillar away">
+                <span class="team-pillar-role">Visiting</span>
+                <span id="insp-away-name" class="team-pillar-name">Kazakhstan</span>
+                <span id="insp-away-rank" class="team-pillar-rank">Rank #31 · Away Exp -0.754</span>
+              </div>
+            </div>
+
+            <div class="prob-bar-wrap" style="margin-top: var(--space-md);">
+              <div class="prob-bar-labels">
+                <span id="insp-home-prob-label" style="color: var(--data-1); font-weight: 600;">Home Win: 72.26%</span>
+                <span id="insp-away-prob-label" style="color: var(--tertiary); font-weight: 600;">Away Win: 27.74%</span>
+              </div>
+              <div class="prob-track" style="height: 12px;">
+                <div id="insp-prob-fill" class="prob-fill-home" style="width: 72.26%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sim-metrics">
+            <div class="sim-stat">
+              <div class="sim-stat-label">Predicted Home Goal Diff</div>
+              <div id="insp-pred-diff" class="sim-stat-val">+1.45</div>
+            </div>
+            <div class="sim-stat">
+              <div class="sim-stat-label">Overall Power Rank Gap</div>
+              <div id="insp-rank-gap" class="sim-stat-val">+30 spots</div>
+            </div>
+            <div class="sim-stat">
+              <div class="sim-stat-label">Home Exp. vs Avg Away</div>
+              <div id="insp-home-split" class="sim-stat-val">+1.249</div>
+            </div>
+            <div class="sim-stat">
+              <div class="sim-stat-label">Away Exp. vs Avg Home</div>
+              <div id="insp-away-split" class="sim-stat-val">-0.754</div>
+            </div>
+          </div>
+
+          <div id="insp-note" class="aside-box" style="font-size: 0.875rem; color: var(--on-surface-variant);">
+            Exact output from Sophia Liu's calibrated GradientBoostingRegressor pipeline (<code>Final_Match_Prediction.pdf</code>).
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 02: Final 32-Team Power Rankings -->
+    <section id="rankings" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">02 · POWER RANKINGS</span>
+          <span class="dossier-meta">32 TEAMS BENCHMARKED AGAINST LEAGUE-AVERAGE HOME &amp; AWAY PROFILES</span>
+        </div>
+        <span class="dossier-meta">SOURCE: FINAL_TEAM_RANKING.PDF</span>
+      </div>
+
+      <h2 class="section-title">Brazil leads at +0.874 expected goal differential, while home-ice skew separates contenders from pretenders</h2>
+      <p class="prose-muted">
+        Each team's Power Score averages its predicted goal differential at home against an average visitor and on the road against an average host. Only <strong>six</strong> teams maintain a positive expected differential on the road—led by Brazil (+0.500) and Peru (+0.500).
+      </p>
+
+      <!-- Chart Panel -->
+      <div class="figure-card">
+        <div class="chart-header">
+          <div>
+            <h3 class="card-title">Expected Goal Differential: Overall, Home &amp; Away Splits</h3>
+            <div class="chart-sub">Expected goals differential vs. league-average opponent (Positive = net scoring edge)</div>
+          </div>
+          <div class="btn-group" role="group" aria-label="Ranking chart slice">
+            <button type="button" class="btn btn-sm active" id="rank-chart-top16" onclick="setRankChartMode('top16')">Top 16 Teams</button>
+            <button type="button" class="btn btn-sm" id="rank-chart-bot16" onclick="setRankChartMode('bot16')">Ranks 17–32</button>
+            <button type="button" class="btn btn-sm" id="rank-chart-skew" onclick="setRankChartMode('skew')">Biggest Home/Away Splits</button>
+          </div>
+        </div>
+        <div class="chart-wrap-tall">
+          <canvas id="rankings-chart" aria-label="Power rankings home and away expected goal differential chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Full 32-Team Sortable Table -->
+      <div class="figure-card">
+        <div class="controls-row">
+          <div class="field-group">
+            <label for="rank-search" class="field-label">Search National Team</label>
+            <input id="rank-search" type="text" class="text-input" placeholder="Filter 32 teams..." oninput="renderRankingsTable()">
+          </div>
+          <div class="field-group">
+            <label for="rank-tier" class="field-label">Rank Tier</label>
+            <select id="rank-tier" class="select-input" onchange="renderRankingsTable()">
+              <option value="all">All 32 Teams</option>
+              <option value="top10">Top 10 Contenders (1–10)</option>
+              <option value="mid">Middle Pack (11–22)</option>
+              <option value="bot10">Bottom 10 (23–32)</option>
+              <option value="road">Road Positive (Away Exp &gt; 0)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th><button type="button" class="sort-btn active-sort" onclick="sortRankTable('rank')">Rank ↕</button></th>
+                <th><button type="button" class="sort-btn" onclick="sortRankTable('team')">Team ↕</button></th>
+                <th class="num"><button type="button" class="sort-btn" onclick="sortRankTable('exp')">Expected Goal Diff ↕</button></th>
+                <th class="num"><button type="button" class="sort-btn" onclick="sortRankTable('home')">Home Exp ↕</button></th>
+                <th class="num"><button type="button" class="sort-btn" onclick="sortRankTable('away')">Away Exp ↕</button></th>
+                <th class="num"><button type="button" class="sort-btn" onclick="sortRankTable('split')">Home–Away Gap ↕</button></th>
+                <th>Split Profile</th>
+              </tr>
+            </thead>
+            <tbody id="rankings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 03: Offensive Line Disparity Analysis -->
+    <section id="disparity" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">03 · LINE DISPARITY</span>
+          <span class="dossier-meta">OFFENSIVE DEPTH RATIO (1ST LINE XGF/60 ÷ 2ND LINE XGF/60)</span>
+        </div>
+        <span class="dossier-meta">SOURCE: TOP10_TEAMS_OFFSENSE_LINE_DISPARITY_RANKING.PDF</span>
+      </div>
+
+      <h2 class="section-title">Top-heavy scoring disparity hurts overall power: Peru and Panama lead in depth, not dependency</h2>
+      <p class="prose-muted">
+        To test whether relying heavily on a first offensive line drives tournament success, Sophia Liu computed the <strong>Disparity Ratio</strong> (1st Line xGF/60 divided by 2nd Line xGF/60). Among the 10 most top-heavy rosters, the lowest-disparity clubs—<strong>Panama (1.200×, Rank #4)</strong> and <strong>Peru (1.202×, Rank #6)</strong>—outperform high-disparity teams like <strong>USA (1.360×, Rank #29)</strong> and <strong>UAE (1.351×, Rank #24)</strong>.
+      </p>
+
+      <div class="split-layout-equal">
+        <div class="figure-card">
+          <div class="chart-header">
+            <div>
+              <h3 class="card-title">1st Line vs. 2nd Line xGF/60 (Top 10 Disparity Teams)</h3>
+              <div class="chart-sub">Expected goals for per 60 minutes by forward line, ordered by Disparity Ratio</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="ldr-bar-chart" aria-label="1st line vs 2nd line expected goals per 60 chart"></canvas>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <div class="chart-header">
+            <div>
+              <h3 class="card-title">Disparity Ratio vs. Final Expected Goal Differential</h3>
+              <div class="chart-sub" id="ldr-corr-subtitle">Top 10 LDR teams plotted against XGBoost Expected Goal Diff</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="ldr-scatter-chart" aria-label="Scatter plot of disparity ratio vs expected goal differential"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>LDR Rank</th>
+                <th>Team</th>
+                <th class="num">1st Line xGF/60</th>
+                <th class="num">2nd Line xGF/60</th>
+                <th class="num">Disparity Ratio</th>
+                <th class="num">Source Listed Rank</th>
+                <th class="num">Final XGBoost Rank</th>
+                <th class="num">Final Exp. Goal Diff</th>
+              </tr>
+            </thead>
+            <tbody id="ldr-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 04: Models & Interactive Python Code Viewer -->
+    <section id="pipeline-code" class="section-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">04 · MODELS &amp; CODE</span>
+          <span class="dossier-meta">PYTHON IMPLEMENTATION · DATA PROCESSING, OLS/LOGIT, GRADIENT BOOSTING &amp; LDR</span>
+        </div>
+        <span class="dossier-meta">SOURCE: PYTHON_CODES.TXT</span>
+      </div>
+
+      <h2 class="section-title">From raw shift logs to calibrated probabilities: exploring the modeling progression and Python codebase</h2>
+      <p class="prose-muted">
+        Click any pipeline stage below to trace how raw shift-by-shift records in <code>whl_2025.csv</code> flow through feature engineering, model comparison, hyperparameter tuning, and win-probability calibration.
+      </p>
+
+      <!-- 4-Stage Pipeline Schematic -->
+      <div class="pipeline-grid" role="tablist" aria-label="Pipeline stages">
+        <button type="button" class="pipeline-step active" id="pipe-step-0" onclick="selectPipelineStage(0)">
+          <span class="index-num">STAGE 01</span>
+          <span class="step-title">Data Aggregation &amp; Cleaning</span>
+          <span class="step-desc">Zeroes out empty-net xG, computes Win%, xG/60%, PDO, GSAx, and Penalty Time from shift logs.</span>
+        </button>
+        <button type="button" class="pipeline-step" id="pipe-step-1" onclick="selectPipelineStage(1)">
+          <span class="index-num">STAGE 02</span>
+          <span class="step-title">6-Feature Split Engineering</span>
+          <span class="step-desc">Separates each team into Home (xG%, PDO, PP eff) and Away (xG/60, xG%, PDO) profiles.</span>
+        </button>
+        <button type="button" class="pipeline-step" id="pipe-step-2" onclick="selectPipelineStage(2)">
+          <span class="index-num">STAGE 03</span>
+          <span class="step-title">GridSearchCV Tree Regression</span>
+          <span class="step-desc">Tunes GradientBoostingRegressor across 54 configurations (5-fold CV) targeting Goal Diff.</span>
+        </button>
+        <button type="button" class="pipeline-step" id="pipe-step-3" onclick="selectPipelineStage(3)">
+          <span class="index-num">STAGE 04</span>
+          <span class="step-title">Logistic Calibration &amp; LDR</span>
+          <span class="step-desc">Fits out-of-fold LogisticRegression to convert goal differential into win probabilities.</span>
+        </button>
+      </div>
+
+      <!-- Model Architecture Comparison -->
+      <div class="model-compare-grid">
+        <div class="figure-card">
+          <div class="kpi-label"><span>Baseline Model</span><span class="tag-chip tag-slate">Module 03</span></div>
+          <h3 class="card-title" style="margin-top: var(--space-xs);">OLS Linear Strength + Logit</h3>
+          <p class="prose-muted" style="margin-top: var(--space-xs);">
+            Standardizes <code>xG_per_60min%</code>, <code>PDO</code>, and <code>GSAx</code> to fit an Ordinary Least Squares model predicting <code>Goal_Diff</code>, then maps <code>home_strength − away_strength</code> through <code>statsmodels.Logit</code>.
+          </p>
+        </div>
+        <div class="figure-card">
+          <div class="kpi-label"><span>Comparative Framework</span><span class="tag-chip tag-gold">Project Scope</span></div>
+          <h3 class="card-title" style="margin-top: var(--space-xs);">Feature-Enhanced ELO</h3>
+          <p class="prose-muted" style="margin-top: var(--space-xs);">
+            Iterative game-by-game rating approach explored alongside regression models to capture sequential momentum and venue adjustments before standardizing on split-profile tree ensembles.
+          </p>
+        </div>
+        <div class="figure-card">
+          <div class="kpi-label"><span>Production Engine</span><span class="tag-chip tag-pine">Modules 02 &amp; 05</span></div>
+          <h3 class="card-title" style="margin-top: var(--space-xs);">XGBoost / GBR + Calibration</h3>
+          <p class="prose-muted" style="margin-top: var(--space-xs);">
+            Non-linear <code>GradientBoostingRegressor</code> tuned via 5-fold <code>GridSearchCV</code> on 6 home/away features, calibrated with out-of-fold <code>LogisticRegression</code> and benchmarked vs. league average.
+          </p>
+        </div>
+      </div>
+
+      <!-- Interactive Code Viewer + Feature Dictionary -->
+      <div class="split-layout-code">
+        <div class="code-viewer-card">
+          <div class="code-tabs" role="tablist" aria-label="Python implementation files">
+            <button type="button" class="code-tab active" id="tab-0" onclick="selectCodeModule(0)">01_data_summary.py</button>
+            <button type="button" class="code-tab" id="tab-1" onclick="selectCodeModule(1)">02_xgboost_power_ranking.py</button>
+            <button type="button" class="code-tab" id="tab-2" onclick="selectCodeModule(2)">03_ols_logit_match_pred.py</button>
+            <button type="button" class="code-tab" id="tab-3" onclick="selectCodeModule(3)">04_ldr_correlation.py</button>
+            <button type="button" class="code-tab" id="tab-4" onclick="selectCodeModule(4)">05_full_matchup_pipeline.py</button>
+          </div>
+
+          <div class="code-toolbar">
+            <div>
+              <div id="code-module-title" style="font-weight: 600; font-size: 0.9rem;">Team Summary &amp; Empty-Net Adjustment</div>
+              <div id="code-module-meta" class="code-meta-info">Input: data/whl_2025.csv · Output: whl_2025_team_summary.csv</div>
+            </div>
+            <div class="code-actions">
+              <label for="code-search" class="field-label" style="position: absolute; width: 1px; height: 1px; overflow: hidden;">Search code</label>
+              <input id="code-search" type="text" class="code-search-input" placeholder="Highlight term (e.g. PDO)" oninput="renderCodeBody()">
+              <button type="button" id="copy-code-btn" class="code-copy-btn" onclick="copyCurrentCode()">
+                <span>Copy Code</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="code-body" class="code-body" aria-live="polite"></div>
+        </div>
+
+        <aside class="figure-card">
+          <div class="dossier-bar" style="margin-bottom: var(--space-sm);">
+            <div class="dossier-bar-left">
+              <span class="index-num">DICTIONARY</span>
+              <span class="dossier-meta">ENGINEERED FEATURES &amp; METRICS</span>
+            </div>
+          </div>
+          <div class="feature-list">
+            <div class="feature-item">
+              <div class="feature-code-name">empty_net exclusion</div>
+              <div class="feature-desc">Sets <code>home_xg</code> / <code>away_xg</code> to 0 whenever the opposing goalie is pulled so empty-net tallies do not inflate offensive rating.</div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-code-name">h_r_xg_pct &amp; a_r_xg_pct</div>
+              <div class="feature-desc">Expected goal share <code>xGF / (xGF + xGA)</code> computed separately for Home ice and Away road games.</div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-code-name">h_r_pdo &amp; a_r_pdo</div>
+              <div class="feature-desc">Shooting percentage plus save percentage (<code>Sh% + Sv%</code>), capturing finishing efficiency and goaltending performance.</div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-code-name">h_r_pp_eff</div>
+              <div class="feature-desc">Home Power Play efficiency: goals scored per 60 minutes during <code>home_off_line == 'PP_up'</code> shifts.</div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-code-name">a_r_xg_60</div>
+              <div class="feature-desc">Road expected goals generation rate per 60 minutes of Time On Ice (<code>toi / 3600</code>).</div>
+            </div>
+            <div class="feature-item">
+              <div class="feature-code-name">GSAx (Goals Saved Above Expected)</div>
+              <div class="feature-desc"><code>xG_Against - Goals_Against</code>; used alongside <code>xG_per_60min%</code> and <code>PDO</code> in the OLS Linear Strength model.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Sources Footer -->
+    <footer class="sources-footer">
+      <div><strong>Project &amp; Sources:</strong> Sophia Liu — <em>Using Google Gemini to Predict World Hockey League Team Power Rankings and Matchup Outcomes</em> (<code>IceHockey_Sophia_2026.pptx</code>).</div>
+      <div>Data &amp; model outputs sourced from <code>Final_Match_Prediction.pdf</code>, <code>Final_Team_Ranking.pdf</code>, <code>Top10_Teams_Offsense_Line_Disparity_Ranking.pdf</code>, and <code>python_codes.txt</code>.</div>
+    </footer>
+
+  </div>
+
+  <script>
+    /* ========================================================================
+       1. GROUNDED DATASETS FROM USER SOURCES
+       ======================================================================== */
+    const TEAMS = [
+      { rank: 1,  team: `brazil`,       label: `Brazil`,       exp:  0.874, home:  1.249, away:  0.500 },
+      { rank: 2,  team: `netherlands`,  label: `Netherlands`,  exp:  0.722, home:  1.236, away:  0.207 },
+      { rank: 3,  team: `china`,        label: `China`,        exp:  0.641, home:  0.938, away:  0.344 },
+      { rank: 4,  team: `panama`,       label: `Panama`,       exp:  0.583, home:  1.094, away:  0.073 },
+      { rank: 5,  team: `thailand`,     label: `Thailand`,     exp:  0.553, home:  0.887, away:  0.219 },
+      { rank: 6,  team: `peru`,         label: `Peru`,         exp:  0.522, home:  0.544, away:  0.500 },
+      { rank: 7,  team: `uk`,           label: `UK`,           exp:  0.485, home:  1.082, away: -0.112 },
+      { rank: 8,  team: `iceland`,      label: `Iceland`,      exp:  0.455, home:  0.975, away: -0.066 },
+      { rank: 9,  team: `pakistan`,     label: `Pakistan`,     exp:  0.417, home:  1.151, away: -0.318 },
+      { rank: 10, team: `india`,        label: `India`,        exp:  0.357, home:  0.801, away: -0.088 },
+      { rank: 11, team: `ethiopia`,     label: `Ethiopia`,     exp:  0.204, home:  0.451, away: -0.042 },
+      { rank: 12, team: `serbia`,       label: `Serbia`,       exp:  0.171, home:  0.486, away: -0.144 },
+      { rank: 13, team: `philippines`,  label: `Philippines`,  exp:  0.153, home:  0.619, away: -0.314 },
+      { rank: 14, team: `guatemala`,    label: `Guatemala`,    exp:  0.106, home:  0.295, away: -0.082 },
+      { rank: 15, team: `indonesia`,    label: `Indonesia`,    exp:  0.031, home:  0.044, away:  0.018 },
+      { rank: 16, team: `saudi_arabia`, label: `Saudi Arabia`, exp:  0.013, home:  0.398, away: -0.372 },
+      { rank: 17, team: `mexico`,       label: `Mexico`,       exp: -0.018, home:  0.214, away: -0.250 },
+      { rank: 18, team: `switzerland`,  label: `Switzerland`,  exp: -0.030, home:  0.707, away: -0.766 },
+      { rank: 19, team: `singapore`,    label: `Singapore`,    exp: -0.083, home:  0.095, away: -0.261 },
+      { rank: 20, team: `germany`,      label: `Germany`,      exp: -0.109, home:  0.099, away: -0.316 },
+      { rank: 21, team: `france`,       label: `France`,       exp: -0.118, home:  0.237, away: -0.473 },
+      { rank: 22, team: `morocco`,      label: `Morocco`,      exp: -0.140, home:  0.431, away: -0.710 },
+      { rank: 23, team: `new_zealand`,  label: `New Zealand`,  exp: -0.175, home:  0.189, away: -0.539 },
+      { rank: 24, team: `uae`,          label: `UAE`,          exp: -0.197, home:  0.021, away: -0.415 },
+      { rank: 25, team: `south_korea`,  label: `South Korea`,  exp: -0.213, home:  0.312, away: -0.738 },
+      { rank: 26, team: `oman`,         label: `Oman`,         exp: -0.232, home:  0.078, away: -0.543 },
+      { rank: 27, team: `vietnam`,      label: `Vietnam`,      exp: -0.262, home:  0.074, away: -0.599 },
+      { rank: 28, team: `canada`,       label: `Canada`,       exp: -0.277, home:  0.237, away: -0.790 },
+      { rank: 29, team: `usa`,          label: `USA`,          exp: -0.351, home:  0.134, away: -0.835 },
+      { rank: 30, team: `mongolia`,     label: `Mongolia`,     exp: -0.375, home:  0.085, away: -0.835 },
+      { rank: 31, team: `kazakhstan`,   label: `Kazakhstan`,   exp: -0.407, home: -0.060, away: -0.754 },
+      { rank: 32, team: `rwanda`,       label: `Rwanda`,       exp: -0.447, home: -0.038, away: -0.856 }
+    ];
+
+    const R1_MATCHUPS = [
+      { game: 1,  game_id: `game_1`,  home: `brazil`,      away: `kazakhstan`,   diff: 1.45, prob: 72.26 },
+      { game: 2,  game_id: `game_2`,  home: `netherlands`, away: `mongolia`,     diff: 1.89, prob: 77.62 },
+      { game: 3,  game_id: `game_3`,  home: `peru`,        away: `rwanda`,       diff: 1.20, prob: 68.91 },
+      { game: 4,  game_id: `game_4`,  home: `thailand`,    away: `oman`,         diff: 1.19, prob: 68.73 },
+      { game: 5,  game_id: `game_5`,  home: `pakistan`,    away: `germany`,      diff: 1.20, prob: 68.95 },
+      { game: 6,  game_id: `game_6`,  home: `india`,       away: `usa`,          diff: 1.19, prob: 68.71 },
+      { game: 7,  game_id: `game_7`,  home: `panama`,      away: `switzerland`,  diff: 1.53, prob: 73.27 },
+      { game: 8,  game_id: `game_8`,  home: `iceland`,     away: `canada`,       diff: 1.33, prob: 70.71 },
+      { game: 9,  game_id: `game_9`,  home: `china`,       away: `france`,       diff: 1.15, prob: 68.18 },
+      { game: 10, game_id: `game_10`, home: `philippines`, away: `morocco`,      diff: 0.92, prob: 64.83 },
+      { game: 11, game_id: `game_11`, home: `ethiopia`,    away: `saudi_arabia`, diff: 0.55, prob: 59.30 },
+      { game: 12, game_id: `game_12`, home: `singapore`,   away: `new_zealand`,  diff: 0.42, prob: 57.30 },
+      { game: 13, game_id: `game_13`, home: `guatemala`,   away: `south_korea`,  diff: 0.79, prob: 62.96 },
+      { game: 14, game_id: `game_14`, home: `uk`,          away: `mexico`,       diff: 1.03, prob: 66.57 },
+      { game: 15, game_id: `game_15`, home: `vietnam`,     away: `serbia`,       diff: 0.02, prob: 50.85 },
+      { game: 16, game_id: `game_16`, home: `indonesia`,   away: `uae`,          diff: 0.08, prob: 51.80 }
+    ];
+
+    const LDR_TOP10 = [
+      { ldrRank: 1,  team: `guatemala`,    label: `Guatemala`,    l1: 2.82, l2: 2.07, ratio: 1.362, sourceOverallRank: 8 },
+      { ldrRank: 2,  team: `usa`,          label: `USA`,          l1: 2.72, l2: 2.00, ratio: 1.360, sourceOverallRank: 21 },
+      { ldrRank: 3,  team: `saudi_arabia`, label: `Saudi Arabia`, l1: 2.25, l2: 1.66, ratio: 1.356, sourceOverallRank: 15 },
+      { ldrRank: 4,  team: `uae`,          label: `UAE`,          l1: 2.00, l2: 1.48, ratio: 1.351, sourceOverallRank: 16 },
+      { ldrRank: 5,  team: `france`,       label: `France`,       l1: 2.56, l2: 1.90, ratio: 1.342, sourceOverallRank: 25 },
+      { ldrRank: 6,  team: `iceland`,      label: `Iceland`,      l1: 2.58, l2: 1.96, ratio: 1.316, sourceOverallRank: 13 },
+      { ldrRank: 7,  team: `singapore`,    label: `Singapore`,    l1: 2.63, l2: 2.10, ratio: 1.254, sourceOverallRank: 14 },
+      { ldrRank: 8,  team: `new_zealand`,  label: `New Zealand`,  l1: 2.44, l2: 1.98, ratio: 1.232, sourceOverallRank: 20 },
+      { ldrRank: 9,  team: `peru`,         label: `Peru`,         l1: 2.39, l2: 1.99, ratio: 1.202, sourceOverallRank: 6 },
+      { ldrRank: 10, team: `panama`,       label: `Panama`,       l1: 2.54, l2: 2.12, ratio: 1.200, sourceOverallRank: 4 }
+    ];
+
+    const CODE_MODULES = [
+      {
+        title: `Team Summary & Empty-Net Adjustment`,
+        meta: `Input: data/whl_2025.csv · Output: python_outputs/whl_2025_team_summary.csv`,
+        code: `import pandas as pd
+import numpy as np
+
+# Load the dataset
+df = pd.read_csv('data/whl_2025.csv')
+
+# 1. Game Level Stats to determine Wins, Losses, Ties
+game_stats = df.groupby('game_id').agg({
+    'home_team': 'first',
+    'away_team': 'first',
+    'home_goals': 'sum',
+    'away_goals': 'sum'
+}).reset_index()
+
+conditions = [
+    game_stats['home_goals'] > game_stats['away_goals'],
+    game_stats['away_goals'] > game_stats['home_goals']
+]
+winners = [game_stats['home_team'], game_stats['away_team']]
+losers = [game_stats['away_team'], game_stats['home_team']]
+
+game_stats['winner'] = np.select(conditions, winners, default='Tie')
+game_stats['loser'] = np.select(conditions, losers, default='Tie')
+
+# 2. Get unique teams sorted alphabetically
+teams = sorted(set(df['home_team'].unique()) | set(df['away_team'].unique()))
+results = []
+
+for team in teams:
+    team_games = game_stats[(game_stats['home_team'] == team) | (game_stats['away_team'] == team)]
+    gp = len(team_games)
+    wins = len(team_games[team_games['winner'] == team])
+    loses = len(team_games[team_games['loser'] == team])
+    ties = len(team_games[team_games['winner'] == 'Tie'])
+    win_pct = (wins + 0.5 * ties) / gp if gp > 0 else 0
+
+    home_df = df[df['home_team'] == team]
+    away_df = df[df['away_team'] == team]
+
+    shots_for = home_df['home_shots'].sum() + away_df['away_shots'].sum()
+    shots_against = home_df['away_shots'].sum() + away_df['home_shots'].sum()
+    goals_for = home_df['home_goals'].sum() + away_df['away_goals'].sum()
+    goals_against = home_df['away_goals'].sum() + away_df['home_goals'].sum()
+
+    # xG and Time on Ice (per 60 min)
+    xg_for = home_df['home_xg'].sum() + away_df['away_xg'].sum()
+    xg_against = home_df['away_xg'].sum() + away_df['home_xg'].sum()
+    total_toi = home_df['toi'].sum() + away_df['toi'].sum()
+
+    xg_per_60_for = (xg_for / total_toi) * 3600 if total_toi > 0 else 0
+    xg_per_60_against = (xg_against / total_toi) * 3600 if total_toi > 0 else 0
+    xg_per_60_pct = xg_per_60_for / (xg_per_60_for + xg_per_60_against) if (xg_per_60_for + xg_per_60_against) > 0 else 0
+
+    # Empty net xG exclusion
+    en_xg_home = home_df[home_df['away_goalie'] == 'empty_net']['home_xg'].sum()
+    en_xg_away = away_df[away_df['home_goalie'] == 'empty_net']['away_xg'].sum()
+    en_xg_total = en_xg_home + en_xg_away
+    xg_excl_en = xg_for - en_xg_total
+
+    # PDO = (Shooting % + Save %) * 1000; GSAx = xG Against - Goals Against
+    sh_pct = goals_for / shots_for if shots_for > 0 else 0
+    sv_pct = 1 - (goals_against / shots_against) if shots_against > 0 else 1
+    pdo = (sh_pct + sv_pct) * 1000
+    gsax = xg_against - goals_against
+
+    results.append({
+        'Team': team,
+        'Games Played': gp,
+        'Win%': round(win_pct, 4),
+        '(xG per 60 min)%': round(xg_per_60_pct, 4),
+        'PDO': round(pdo, 2),
+        'GSAx': round(gsax, 2),
+        'Goal Differential': goals_for - goals_against,
+        'total xG excluding empty net': round(xg_excl_en, 2)
+    })
+
+summary_df = pd.DataFrame(results)
+summary_df.to_csv('python_outputs/whl_2025_team_summary.csv', index=False)`
+      },
+      {
+        title: `XGBoost / GradientBoosting Power Ranking`,
+        meta: `Model: GradientBoostingRegressor + GridSearchCV · Output: xgboost_regression_power_ranking.csv`,
+        code: `import pandas as pd
+import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.model_selection import GridSearchCV, cross_validate, cross_val_predict
+from sklearn.metrics import accuracy_score, roc_auc_score
+
+df = pd.read_csv('data/whl_2025.csv')
+
+# 1. Clean Data (Empty net xG = 0)
+df.loc[df['away_goalie'].str.contains('empty_net', case=False, na=False), 'home_xg'] = 0
+df.loc[df['home_goalie'].str.contains('empty_net', case=False, na=False), 'away_xg'] = 0
+
+# 2. Engineer Home and Away team performance profiles
+teams = set(df['home_team']).union(set(df['away_team']))
+team_home_stats, team_away_stats = [], []
+
+for team in teams:
+    hg = df[df['home_team'] == team]
+    h_xg_for, h_xg_ag = hg['home_xg'].sum(), hg['away_xg'].sum()
+    h_gf, h_ga = hg['home_goals'].sum(), hg['away_goals'].sum()
+    h_sf, h_sa = hg['home_shots'].sum(), hg['away_shots'].sum()
+
+    h_pp_shifts = hg[hg['home_off_line'] == 'PP_up']
+    h_pp_toi = h_pp_shifts['toi'].sum()
+    h_pp_eff = (h_pp_shifts['home_goals'].sum() / (h_pp_toi / 3600)) if h_pp_toi > 0 else 0
+
+    team_home_stats.append({
+        'team': team,
+        'h_r_xg_pct': h_xg_for / (h_xg_for + h_xg_ag) if (h_xg_for + h_xg_ag) > 0 else 0,
+        'h_r_pdo': (h_gf / h_sf if h_sf > 0 else 0) + (1 - (h_ga / h_sa) if h_sa > 0 else 0),
+        'h_r_pp_eff': h_pp_eff
+    })
+
+    ag = df[df['away_team'] == team]
+    a_toi = ag['toi'].sum()
+    a_xg_for, a_xg_ag = ag['away_xg'].sum(), ag['home_xg'].sum()
+    a_gf, a_ga = ag['away_goals'].sum(), ag['home_goals'].sum()
+    a_sf, a_sa = ag['away_shots'].sum(), ag['home_shots'].sum()
+
+    team_away_stats.append({
+        'team': team,
+        'a_r_xg_60': (a_xg_for / (a_toi / 3600)) if a_toi > 0 else 0,
+        'a_r_xg_pct': a_xg_for / (a_xg_for + a_xg_ag) if (a_xg_for + a_xg_ag) > 0 else 0,
+        'a_r_pdo': (a_gf / a_sf if a_sf > 0 else 0) + (1 - (a_ga / a_sa) if a_sa > 0 else 0)
+    })
+
+h_df, a_df = pd.DataFrame(team_home_stats), pd.DataFrame(team_away_stats)
+
+# 3. Build Training Set targeting Goal Differential
+games = df.groupby(['game_id', 'home_team', 'away_team']).agg({'home_goals': 'sum', 'away_goals': 'sum'}).reset_index()
+games['goal_diff'] = games['home_goals'] - games['away_goals']
+model_df = games[['game_id', 'home_team', 'away_team', 'goal_diff']].merge(h_df, left_on='home_team', right_on='team').drop(columns=['team'])
+model_df = model_df.merge(a_df, left_on='away_team', right_on='team').drop(columns=['team'])
+
+selected_features = ['h_r_xg_pct', 'h_r_pdo', 'h_r_pp_eff', 'a_r_xg_60', 'a_r_xg_pct', 'a_r_pdo']
+X, y = model_df[selected_features], model_df['goal_diff']
+
+# 4. Hyperparameter Tuning via GridSearchCV
+gbr = GradientBoostingRegressor(random_state=42)
+param_grid = {
+    'n_estimators': [50, 100, 200],
+    'learning_rate': [0.01, 0.05, 0.1],
+    'max_depth': [2, 3, 4],
+    'subsample': [0.8, 1.0]
+}
+grid_search = GridSearchCV(estimator=gbr, param_grid=param_grid, cv=5, scoring='neg_mean_squared_error', n_jobs=-1)
+grid_search.fit(X, y)
+best_model = grid_search.best_estimator_
+
+# 5. Generate Power Score vs League Average Home/Away profiles
+avg_home_stats = h_df.drop(columns=['team']).mean()
+avg_away_stats = a_df.drop(columns=['team']).mean()
+power_ranks = []
+
+for team in teams:
+    th = h_df[h_df['team'] == team].iloc[0]
+    ta = a_df[a_df['team'] == team].iloc[0]
+    scenario_h = {'h_r_xg_pct': th['h_r_xg_pct'], 'h_r_pdo': th['h_r_pdo'], 'h_r_pp_eff': th['h_r_pp_eff'],
+                  'a_r_xg_60': avg_away_stats['a_r_xg_60'], 'a_r_xg_pct': avg_away_stats['a_r_xg_pct'], 'a_r_pdo': avg_away_stats['a_r_pdo']}
+    scenario_a = {'h_r_xg_pct': avg_home_stats['h_r_xg_pct'], 'h_r_pdo': avg_home_stats['h_r_pdo'], 'h_r_pp_eff': avg_home_stats['h_r_pp_eff'],
+                  'a_r_xg_60': ta['a_r_xg_60'], 'a_r_xg_pct': ta['a_r_xg_pct'], 'a_r_pdo': ta['a_r_pdo']}
+    exp_diff_h = best_model.predict(pd.DataFrame([scenario_h]))[0]
+    exp_diff_a = -best_model.predict(pd.DataFrame([scenario_a]))[0]
+    power_ranks.append({'Team': team, 'Expected_Goal_Diff': (exp_diff_h + exp_diff_a) / 2, 'Home_Exp_Diff': exp_diff_h, 'Away_Exp_Diff': exp_diff_a})
+
+power_rank_df = pd.DataFrame(power_ranks).sort_values(by='Expected_Goal_Diff', ascending=False)
+power_rank_df['Rank'] = range(1, len(power_rank_df) + 1)
+power_rank_df.to_csv('python_outputs/xgboost_regression_power_ranking.csv', index=False)`
+      },
+      {
+        title: `OLS Linear Strength + Logistic Match Prediction`,
+        meta: `Models: statsmodels OLS + Logit · Output: python_outputs/R1_Predictions.csv`,
+        code: `import pandas as pd
+import numpy as np
+from sklearn.preprocessing import StandardScaler
+import statsmodels.api as sm
+
+# 1. Rebuild the Base Team Strength Model (OLS Linear Regression)
+df_perf = pd.read_csv('data/Team_Perf.csv')
+
+def clean_pct(val):
+    if isinstance(val, str):
+        return float(val.replace('%', '')) / 100.0
+    return val
+
+for col in ['Win%', 'xG_per_60min%', 'Shot_Share', 'PK_Efficiency', 'PP_Efficiency']:
+    df_perf[col] = df_perf[col].apply(clean_pct)
+
+features = ['xG_per_60min%', 'PDO', 'GSAx']
+scaler = StandardScaler()
+X_std = scaler.fit_transform(df_perf[features])
+X_sm = sm.add_constant(X_std)
+strength_model = sm.OLS(df_perf['Goal_Diff'], X_sm).fit()
+
+df_perf['strength'] = strength_model.predict(X_sm)
+team_strength = dict(zip(df_perf['Team'], df_perf['strength']))
+
+# 2. Build Probability Model using whl_2025.csv
+df_match = pd.read_csv('data/whl_2025.csv')
+games = df_match.groupby(['game_id', 'home_team', 'away_team']).agg(
+    home_goals=('home_goals', 'sum'),
+    away_goals=('away_goals', 'sum')
+).reset_index()
+
+games = games[games['home_goals'] != games['away_goals']].copy()
+games['actual_home_win'] = (games['home_goals'] > games['away_goals']).astype(int)
+games['home_strength'] = games['home_team'].map(team_strength)
+games['away_strength'] = games['away_team'].map(team_strength)
+games = games.dropna(subset=['home_strength', 'away_strength']).copy()
+games['strength_diff'] = games['home_strength'] - games['away_strength']
+
+# Logistic regression mapping strength difference to win probability
+X_prob = sm.add_constant(games['strength_diff'])
+y_prob = games['actual_home_win']
+prob_model = sm.Logit(y_prob, X_prob).fit()
+
+# 3. Predict the 16 Round 1 Matchups
+df_r1 = pd.read_csv('data/R1_matchups.csv')
+df_r1['home_strength'] = df_r1['home_team'].map(team_strength)
+df_r1['away_strength'] = df_r1['away_team'].map(team_strength)
+df_r1['strength_diff'] = df_r1['home_strength'] - df_r1['away_strength']
+
+X_r1 = sm.add_constant(df_r1['strength_diff'], has_constant='add')
+df_r1['HOME_Win_Prob'] = prob_model.predict(X_r1)
+df_r1['Predicted_Winner'] = np.where(df_r1['HOME_Win_Prob'] > 0.5, df_r1['home_team'], df_r1['away_team'])
+df_r1['Winning_Prob'] = np.where(df_r1['HOME_Win_Prob'] > 0.5, df_r1['HOME_Win_Prob'], 1 - df_r1['HOME_Win_Prob'])
+
+df_r1[['game', 'home_team', 'away_team', 'Predicted_Winner', 'Winning_Prob', 'HOME_Win_Prob']].to_csv(
+    'python_outputs/R1_Predictions.csv', index=False
+)`
+      },
+      {
+        title: `Line Disparity Ranking (LDR) Correlation Analysis`,
+        meta: `Libraries: pandas, matplotlib, seaborn · Output: LDR_EGD_correlation_analysis.png`,
+        code: `import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+# Load merged Team Power Ranking and Offensive Line Disparity data
+df = pd.read_csv('data/team_ranking_ldr_corr.csv')
+
+# Calculate Pearson Correlation between Disparity Ratio and Expected Goal Differential
+overall_corr = df['Expected_Goal_Diff'].corr(df['Disparity Ratio'])
+
+# Regression Plot
+plt.figure(figsize=(18, 11))
+ax = sns.regplot(
+    x='Disparity Ratio',
+    y='Expected_Goal_Diff',
+    data=df,
+    scatter_kws={'s': 70, 'alpha': 0.8, 'color': 'blue'},
+    line_kws={'color': 'red', 'label': f'Regression Line (r={overall_corr:.4f})'}
+)
+
+plt.title("Correlation: Disparity Ratio vs Expected Goal Diff", fontsize=22, pad=30)
+plt.xlabel("Disparity Ratio", fontsize=18)
+plt.ylabel("Expected Goal Difference", fontsize=18)
+plt.xticks(fontsize=15)
+plt.yticks(fontsize=15)
+plt.grid(True, linestyle='--', alpha=0.4)
+
+# Annotate every team point inside the plot
+for i, row in df.iterrows():
+    plt.text(
+        row['Disparity Ratio'] + 0.003,
+        row['Expected_Goal_Diff'] + 0.003,
+        row['Team'],
+        fontsize=8,
+        fontweight='bold',
+        alpha=0.8
+    )
+
+for spine in ax.spines.values():
+    spine.set_visible(True)
+    spine.set_linewidth(2)
+    spine.set_color('black')
+
+plt.legend(fontsize=15, frameon=False, loc='upper right')
+plt.tight_layout()
+plt.savefig('python_outputs/LDR_EGD_correlation_analysis.png')
+plt.close()`
+      },
+      {
+        title: `End-to-End XGBoost Matchup Prediction Pipeline`,
+        meta: `Pipeline: Cleaning -> 6 Features -> GridSearchCV -> Logistic Calibrator -> Final Outputs`,
+        code: `import pandas as pd
+import numpy as np
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.model_selection import GridSearchCV, cross_val_predict
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+
+def run_hockey_prediction_pipeline(data_path, matchups_path):
+    df = pd.read_csv(data_path)
+    matchups_df = pd.read_csv(matchups_path)
+
+    # Zero out xG when the opposing goalie is pulled (Empty Net)
+    df.loc[df['away_goalie'].str.contains('empty_net', case=False, na=False), 'home_xg'] = 0
+    df.loc[df['home_goalie'].str.contains('empty_net', case=False, na=False), 'away_xg'] = 0
+
+    # Engineer 6 Core Features for Home and Away Profiles
+    teams = set(df['home_team']).union(set(df['away_team']))
+    team_home_stats, team_away_stats = [], []
+
+    for team in teams:
+        hg = df[df['home_team'] == team]
+        h_xg_for, h_xg_ag = hg['home_xg'].sum(), hg['away_xg'].sum()
+        h_gf, h_ga = hg['home_goals'].sum(), hg['away_goals'].sum()
+        h_sf, h_sa = hg['home_shots'].sum(), hg['away_shots'].sum()
+        h_pp = hg[hg['home_off_line'] == 'PP_up']
+        h_pp_eff = (h_pp['home_goals'].sum() / (h_pp['toi'].sum() / 3600)) if h_pp['toi'].sum() > 0 else 0
+
+        team_home_stats.append({
+            'team': team,
+            'h_r_xg_pct': h_xg_for / (h_xg_for + h_xg_ag) if (h_xg_for + h_xg_ag) > 0 else 0,
+            'h_r_pdo': (h_gf / h_sf if h_sf > 0 else 0) + (1 - (h_ga / h_sa) if h_sa > 0 else 0),
+            'h_r_pp_eff': h_pp_eff
+        })
+
+        ag = df[df['away_team'] == team]
+        a_toi = ag['toi'].sum()
+        a_xg_for, a_xg_ag = ag['away_xg'].sum(), ag['home_xg'].sum()
+        a_gf, a_ga = ag['away_goals'].sum(), ag['home_goals'].sum()
+        a_sf, a_sa = ag['away_shots'].sum(), ag['home_shots'].sum()
+
+        team_away_stats.append({
+            'team': team,
+            'a_r_xg_60': (a_xg_for / (a_toi / 3600)) if a_toi > 0 else 0,
+            'a_r_xg_pct': a_xg_for / (a_xg_for + a_xg_ag) if (a_xg_for + a_xg_ag) > 0 else 0,
+            'a_r_pdo': (a_gf / a_sf if a_sf > 0 else 0) + (1 - (a_ga / a_sa) if a_sa > 0 else 0)
+        })
+
+    h_df, a_df = pd.DataFrame(team_home_stats), pd.DataFrame(team_away_stats)
+    avg_h_stats = h_df.drop(columns=['team']).mean()
+    avg_a_stats = a_df.drop(columns=['team']).mean()
+
+    games = df.groupby(['game_id', 'home_team', 'away_team']).agg({'home_goals': 'sum', 'away_goals': 'sum'}).reset_index()
+    games['goal_diff'] = games['home_goals'] - games['away_goals']
+    games['home_win'] = (games['goal_diff'] > 0).astype(int)
+
+    model_df = games[['game_id', 'home_team', 'away_team', 'goal_diff', 'home_win']].merge(h_df, left_on='home_team', right_on='team').drop(columns=['team'])
+    model_df = model_df.merge(a_df, left_on='away_team', right_on='team').drop(columns=['team'])
+
+    selected_features = ['h_r_xg_pct', 'h_r_pdo', 'h_r_pp_eff', 'a_r_xg_60', 'a_r_xg_pct', 'a_r_pdo']
+    X, y = model_df[selected_features], model_df['goal_diff']
+
+    param_grid = {'n_estimators': [50, 100, 200], 'learning_rate': [0.01, 0.05, 0.1], 'max_depth': [2, 3, 4], 'subsample': [0.8, 1.0]}
+    grid_search = GridSearchCV(GradientBoostingRegressor(random_state=42), param_grid, cv=5, scoring='neg_mean_squared_error', n_jobs=-1)
+    grid_search.fit(X, y)
+    best_model = grid_search.best_estimator_
+
+    # Calibrate out-of-fold predicted goal diff to Win Probability
+    y_pred_cv = cross_val_predict(best_model, X, y, cv=5)
+    calibrator = LogisticRegression().fit(y_pred_cv.reshape(-1, 1), model_df['home_win'])
+    auc = roc_auc_score(model_df['home_win'], calibrator.predict_proba(y_pred_cv.reshape(-1, 1))[:, 1])
+    print(f"Win Probability AUC: {auc:.4f}")
+
+    best_model.fit(X, y)
+
+    # Predict 16 Round 1 Matchups
+    mf = matchups_df[['game_id', 'home_team', 'away_team']].merge(h_df, left_on='home_team', right_on='team', how='left').drop(columns=['team'])
+    mf = mf.merge(a_df, left_on='away_team', right_on='team', how='left').drop(columns=['team'])
+    mf = mf.fillna(pd.concat([avg_h_stats, avg_a_stats]))
+
+    matchup_pred_diff = best_model.predict(mf[selected_features])
+    matchup_win_probs = calibrator.predict_proba(matchup_pred_diff.reshape(-1, 1))[:, 1]
+    matchups_df['Predicted_Home_Goal_Diff'] = np.round(matchup_pred_diff, 2)
+    matchups_df['Home_Win_Prob'] = [f"{p:.2f}%" for p in (matchup_win_probs * 100)]
+
+    return matchups_df`
+      }
+    ];
+
+    /* ========================================================================
+       2. GLOBAL STATE & HELPERS
+       ======================================================================== */
+    const teamMap = {};
+    TEAMS.forEach(t => { teamMap[t.team] = t; });
+
+    let state = {
+      matchupFilter: `all`,
+      selectedHome: `brazil`,
+      selectedAway: `kazakhstan`,
+      rankChartMode: `top16`,
+      rankSortCol: `rank`,
+      rankSortDir: `asc`,
+      codeModuleIndex: 0
+    };
+
+    let rankingsChart = null;
+    let ldrBarChart = null;
+    let ldrScatterChart = null;
+
+    function getToken(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function fmtSigned(num, decimals) {
+      const fixed = Math.abs(num).toFixed(decimals);
+      if (num > 0) return `+${fixed}`;
+      if (num < 0) return `-${fixed}`;
+      return fixed;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`);
+    }
+
+    /* ========================================================================
+       3. MATCHUP PREDICTIONS & SIMULATOR
+       ======================================================================== */
+    function populateSimulatorSelects() {
+      const homeSel = document.getElementById(`sim-home-select`);
+      const awaySel = document.getElementById(`sim-away-select`);
+      if (!homeSel || !awaySel) return;
+
+      const sortedByName = [...TEAMS].sort((a, b) => a.label.localeCompare(b.label));
+      const optionsHtml = sortedByName
+        .map(t => `<option value="${t.team}">#${t.rank} ${t.label} (${fmtSigned(t.exp, 3)})</option>`)
+        .join(``);
+
+      homeSel.innerHTML = optionsHtml;
+      awaySel.innerHTML = optionsHtml;
+      homeSel.value = state.selectedHome;
+      awaySel.value = state.selectedAway;
+    }
+
+    function setMatchupFilter(mode) {
+      state.matchupFilter = mode;
+      [`all`, `heavy`, `mid`, `close`].forEach(id => {
+        const btn = document.getElementById(`chip-${id}`);
+        if (btn) btn.classList.toggle(`active`, id === mode);
+      });
+      renderMatchupList();
+    }
+
+    function renderMatchupList() {
+      const listEl = document.getElementById(`matchup-list`);
+      const searchEl = document.getElementById(`matchup-search`);
+      const sortEl = document.getElementById(`matchup-sort`);
+      if (!listEl || !searchEl || !sortEl) return;
+
+      const q = searchEl.value.trim().toLowerCase();
+      const sortMode = sortEl.value;
+
+      let filtered = R1_MATCHUPS.filter(m => {
+        const hLabel = teamMap[m.home].label.toLowerCase();
+        const aLabel = teamMap[m.away].label.toLowerCase();
+        if (q && !hLabel.includes(q) && !aLabel.includes(q) && !m.game_id.includes(q)) return false;
+        if (state.matchupFilter === `heavy`) return m.prob >= 70;
+        if (state.matchupFilter === `mid`) return m.prob >= 60 && m.prob < 70;
+        if (state.matchupFilter === `close`) return m.prob < 60;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortMode === `prob-desc`) return b.prob - a.prob;
+        if (sortMode === `prob-asc`) return a.prob - b.prob;
+        if (sortMode === `diff-desc`) return b.diff - a.diff;
+        return a.game - b.game;
+      });
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">No Round 1 matchups match your current filter. Clear the search box or select "All 16 Games".</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(m => {
+        const ht = teamMap[m.home];
+        const at = teamMap[m.away];
+        const isSel = state.selectedHome === m.home && state.selectedAway === m.away;
+        return `
+          <button type="button" class="matchup-row ${isSel ? `selected` : ``}" onclick="selectR1Matchup('${m.home}', '${m.away}')">
+            <span class="game-id-tag">G${String(m.game).padStart(2, `0`)}</span>
+            <span class="teams-cell">
+              <span class="teams-main">${ht.label} vs. ${at.label}</span>
+              <span class="teams-sub">#${ht.rank} Home · #${at.rank} Away</span>
+            </span>
+            <span class="diff-badge">${fmtSigned(m.diff, 2)}</span>
+            <span class="prob-bar-wrap">
+              <span class="prob-bar-labels">
+                <span>${m.prob.toFixed(2)}%</span>
+                <span>${(100 - m.prob).toFixed(2)}%</span>
+              </span>
+              <span class="prob-track">
+                <span class="prob-fill-home" style="width: ${m.prob}%;"></span>
+              </span>
+            </span>
+          </button>
+        `;
+      }).join(``);
+    }
+
+    function selectR1Matchup(homeKey, awayKey) {
+      state.selectedHome = homeKey;
+      state.selectedAway = awayKey;
+      const homeSel = document.getElementById(`sim-home-select`);
+      const awaySel = document.getElementById(`sim-away-select`);
+      if (homeSel) homeSel.value = homeKey;
+      if (awaySel) awaySel.value = awayKey;
+      updateInspector();
+      renderMatchupList();
+    }
+
+    function onSimulatorChange() {
+      const homeSel = document.getElementById(`sim-home-select`);
+      const awaySel = document.getElementById(`sim-away-select`);
+      if (!homeSel || !awaySel) return;
+      state.selectedHome = homeSel.value;
+      state.selectedAway = awaySel.value;
+      updateInspector();
+      renderMatchupList();
+    }
+
+    function swapSimulatorTeams() {
+      const prevHome = state.selectedHome;
+      state.selectedHome = state.selectedAway;
+      state.selectedAway = prevHome;
+      const homeSel = document.getElementById(`sim-home-select`);
+      const awaySel = document.getElementById(`sim-away-select`);
+      if (homeSel) homeSel.value = state.selectedHome;
+      if (awaySel) awaySel.value = state.selectedAway;
+      updateInspector();
+      renderMatchupList();
+    }
+
+    function updateInspector() {
+      const ht = teamMap[state.selectedHome];
+      const at = teamMap[state.selectedAway];
+      if (!ht || !at) return;
+
+      const official = R1_MATCHUPS.find(m => m.home === ht.team && m.away === at.team);
+      const badgeEl = document.getElementById(`sim-mode-badge`);
+      const homeNameEl = document.getElementById(`insp-home-name`);
+      const awayNameEl = document.getElementById(`insp-away-name`);
+      const homeRankEl = document.getElementById(`insp-home-rank`);
+      const awayRankEl = document.getElementById(`insp-away-rank`);
+      const homeProbEl = document.getElementById(`insp-home-prob-label`);
+      const awayProbEl = document.getElementById(`insp-away-prob-label`);
+      const probFillEl = document.getElementById(`insp-prob-fill`);
+      const diffEl = document.getElementById(`insp-pred-diff`);
+      const gapEl = document.getElementById(`insp-rank-gap`);
+      const hSplitEl = document.getElementById(`insp-home-split`);
+      const aSplitEl = document.getElementById(`insp-away-split`);
+      const noteEl = document.getElementById(`insp-note`);
+
+      let predDiff = 0;
+      let homeProb = 50;
+
+      if (official) {
+        predDiff = official.diff;
+        homeProb = official.prob;
+        if (badgeEl) {
+          badgeEl.textContent = `Official R1 Game ${official.game}`;
+          badgeEl.className = `tag-chip tag-pine`;
+        }
+        if (noteEl) {
+          noteEl.textContent = `Exact output from Sophia Liu's calibrated GradientBoostingRegressor pipeline (Final_Match_Prediction.pdf).`;
+        }
+      } else if (ht.team === at.team) {
+        predDiff = 0;
+        homeProb = 50;
+        if (badgeEl) {
+          badgeEl.textContent = `Mirror Matchup`;
+          badgeEl.className = `tag-chip tag-slate`;
+        }
+        if (noteEl) {
+          noteEl.textContent = `Select two different national teams to project a head-to-head split matchup.`;
+        }
+      } else {
+        /* Empirical logistic calibration fit from R1 outputs: logit(p) ≈ 0.021 + 0.647 * diff;
+           Damped split differential approximates non-linear tree interaction from Home_Exp_Diff - Away_Exp_Diff */
+        predDiff = (ht.home - at.away) * 0.72;
+        const logit = 0.021 + 0.647 * predDiff;
+        homeProb = (1 / (1 + Math.exp(-logit))) * 100;
+        if (badgeEl) {
+          badgeEl.textContent = `Simulated Split Projection`;
+          badgeEl.className = `tag-chip tag-gold`;
+        }
+        if (noteEl) {
+          noteEl.textContent = `Custom projection estimated from ${ht.label}'s Home Exp (${fmtSigned(ht.home, 3)}) vs. ${at.label}'s Away Exp (${fmtSigned(at.away, 3)}), mapped via the calibrated logistic curve.`;
+        }
+      }
+
+      const rankGap = at.rank - ht.rank;
+      if (homeNameEl) homeNameEl.textContent = ht.label;
+      if (awayNameEl) awayNameEl.textContent = at.label;
+      if (homeRankEl) homeRankEl.textContent = `Rank #${ht.rank} · Overall ${fmtSigned(ht.exp, 3)}`;
+      if (awayRankEl) awayRankEl.textContent = `Rank #${at.rank} · Overall ${fmtSigned(at.exp, 3)}`;
+      if (homeProbEl) homeProbEl.textContent = `Home Win: ${homeProb.toFixed(2)}%`;
+      if (awayProbEl) awayProbEl.textContent = `Away Win: ${(100 - homeProb).toFixed(2)}%`;
+      if (probFillEl) probFillEl.style.width = `${Math.max(2, Math.min(98, homeProb))}%`;
+      if (diffEl) diffEl.textContent = fmtSigned(predDiff, 2);
+      if (gapEl) gapEl.textContent = rankGap === 0 ? `Even` : `${rankGap > 0 ? `+` : ``}${rankGap} spots`;
+      if (hSplitEl) hSplitEl.textContent = fmtSigned(ht.home, 3);
+      if (aSplitEl) aSplitEl.textContent = fmtSigned(at.away, 3);
+    }
+
+    /* ========================================================================
+       4. 32-TEAM POWER RANKINGS CHART & TABLE
+       ======================================================================== */
+    function setRankChartMode(mode) {
+      state.rankChartMode = mode;
+      [`top16`, `bot16`, `skew`].forEach(m => {
+        const btn = document.getElementById(`rank-chart-${m}`);
+        if (btn) btn.classList.toggle(`active`, m === mode);
+      });
+      renderRankingsChart();
+    }
+
+    function renderRankingsChart() {
+      const canvas = document.getElementById(`rankings-chart`);
+      if (!canvas || typeof Chart === `undefined`) return;
+
+      let subset = [];
+      if (state.rankChartMode === `top16`) {
+        subset = TEAMS.slice(0, 16);
+      } else if (state.rankChartMode === `bot16`) {
+        subset = TEAMS.slice(16, 32);
+      } else {
+        subset = [...TEAMS]
+          .sort((a, b) => (b.home - b.away) - (a.home - a.away))
+          .slice(0, 16);
+      }
+
+      const labels = subset.map(t => `#${t.rank} ${t.label}`);
+      const c1 = getToken(`--data-1`);
+      const c2 = getToken(`--data-2`);
+      const c3 = getToken(`--data-3`);
+      const ink = getToken(`--on-surface`);
+      const muted = getToken(`--on-surface-variant`);
+      const grid = getToken(`--outline-variant`);
+      const mono = getToken(`--font-label`);
+
+      if (rankingsChart) rankingsChart.destroy();
+
+      rankingsChart = new Chart(canvas, {
+        type: `bar`,
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `Overall Exp. Goal Diff`,
+              data: subset.map(t => t.exp),
+              backgroundColor: c1,
+              borderRadius: 2
+            },
+            {
+              label: `Home Exp. Diff`,
+              data: subset.map(t => t.home),
+              backgroundColor: c3,
+              borderRadius: 2
+            },
+            {
+              label: `Away Exp. Diff`,
+              data: subset.map(t => t.away),
+              backgroundColor: c2,
+              borderRadius: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: `index`, intersect: false },
+          plugins: {
+            legend: {
+              position: `top`,
+              align: `start`,
+              labels: { color: ink, font: { family: mono, size: 11 }, boxWidth: 12 }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${fmtSigned(ctx.parsed.y, 3)}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: muted, font: { family: mono, size: 11 } }
+            },
+            y: {
+              grid: { color: grid },
+              ticks: {
+                color: muted,
+                font: { family: mono, size: 11 },
+                callback: v => fmtSigned(v, 2)
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function sortRankTable(col) {
+      if (state.rankSortCol === col) {
+        state.rankSortDir = state.rankSortDir === `asc` ? `desc` : `asc`;
+      } else {
+        state.rankSortCol = col;
+        state.rankSortDir = (col === `rank` || col === `team`) ? `asc` : `desc`;
+      }
+      renderRankingsTable();
+    }
+
+    function renderRankingsTable() {
+      const tbody = document.getElementById(`rankings-tbody`);
+      const searchEl = document.getElementById(`rank-search`);
+      const tierEl = document.getElementById(`rank-tier`);
+      if (!tbody || !searchEl || !tierEl) return;
+
+      const q = searchEl.value.trim().toLowerCase();
+      const tier = tierEl.value;
+
+      let rows = TEAMS.filter(t => {
+        if (q && !t.label.toLowerCase().includes(q) && !t.team.includes(q)) return false;
+        if (tier === `top10`) return t.rank <= 10;
+        if (tier === `mid`) return t.rank >= 11 && t.rank <= 22;
+        if (tier === `bot10`) return t.rank >= 23;
+        if (tier === `road`) return t.away > 0;
+        return true;
+      });
+
+      const dir = state.rankSortDir === `asc` ? 1 : -1;
+      rows.sort((a, b) => {
+        if (state.rankSortCol === `team`) return a.label.localeCompare(b.label) * dir;
+        if (state.rankSortCol === `exp`) return (a.exp - b.exp) * dir;
+        if (state.rankSortCol === `home`) return (a.home - b.home) * dir;
+        if (state.rankSortCol === `away`) return (a.away - b.away) * dir;
+        if (state.rankSortCol === `split`) return ((a.home - a.away) - (b.home - b.away)) * dir;
+        return (a.rank - b.rank) * dir;
+      });
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem; color: var(--on-surface-variant);">No teams match your filter criteria.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(t => {
+        const split = t.home - t.away;
+        const pct = Math.min(50, Math.abs(t.exp) / 0.9 * 50);
+        const barStyle = t.exp >= 0
+          ? `left: 50%; width: ${pct}%; background: var(--data-1);`
+          : `left: ${50 - pct}%; width: ${pct}%; background: var(--data-4);`;
+        const expClass = t.exp >= 0 ? `tag-pine` : `tag-brick`;
+        return `
+          <tr>
+            <td class="num" style="text-align: left; font-weight: 600;">${String(t.rank).padStart(2, `0`)}</td>
+            <td class="team-name-cell">${t.label}</td>
+            <td class="num"><span class="tag-chip ${expClass}">${fmtSigned(t.exp, 3)}</span></td>
+            <td class="num">${fmtSigned(t.home, 3)}</td>
+            <td class="num" style="color: ${t.away > 0 ? `var(--positive)` : `var(--on-surface-variant)`}; font-weight: ${t.away > 0 ? 600 : 400};">${fmtSigned(t.away, 3)}</td>
+            <td class="num">${split.toFixed(3)}</td>
+            <td>
+              <span class="mini-div-bar" aria-hidden="true">
+                <span class="mini-div-zero"></span>
+                <span class="mini-div-fill" style="${barStyle}"></span>
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    /* ========================================================================
+       5. OFFENSIVE LINE DISPARITY (LDR) CHARTS & TABLE
+       ======================================================================== */
+    function renderLDRSection() {
+      const tbody = document.getElementById(`ldr-tbody`);
+      const barCanvas = document.getElementById(`ldr-bar-chart`);
+      const scatterCanvas = document.getElementById(`ldr-scatter-chart`);
+      const corrSub = document.getElementById(`ldr-corr-subtitle`);
+
+      const enriched = LDR_TOP10.map(item => {
+        const teamObj = teamMap[item.team];
+        return {
+          ...item,
+          finalRank: teamObj ? teamObj.rank : null,
+          finalExp: teamObj ? teamObj.exp : 0
+        };
+      });
+
+      /* Pearson r across Top 10 Disparity Teams */
+      const n = enriched.length;
+      const meanX = enriched.reduce((s, d) => s + d.ratio, 0) / n;
+      const meanY = enriched.reduce((s, d) => s + d.finalExp, 0) / n;
+      let num = 0, denX = 0, denY = 0;
+      enriched.forEach(d => {
+        const dx = d.ratio - meanX;
+        const dy = d.finalExp - meanY;
+        num += dx * dy;
+        denX += dx * dx;
+        denY += dy * dy;
+      });
+      const r = num / Math.sqrt(denX * denY);
+      const slope = num / denX;
+      const intercept = meanY - slope * meanX;
+
+      if (corrSub) {
+        corrSub.textContent = `Negative trend among Top 10 LDR clubs (r = ${r.toFixed(3)}): deeper rosters rank higher`;
+      }
+
+      if (tbody) {
+        tbody.innerHTML = enriched.map(d => `
+          <tr>
+            <td class="num" style="text-align: left; font-weight: 600;">#${d.ldrRank}</td>
+            <td class="team-name-cell">${d.label}</td>
+            <td class="num">${d.l1.toFixed(2)}</td>
+            <td class="num">${d.l2.toFixed(2)}</td>
+            <td class="num"><span class="tag-chip tag-gold">${d.ratio.toFixed(3)}×</span></td>
+            <td class="num">#${d.sourceOverallRank}</td>
+            <td class="num"><span class="tag-chip ${d.finalRank <= 10 ? `tag-pine` : `tag-slate`}">#${d.finalRank}</span></td>
+            <td class="num">${fmtSigned(d.finalExp, 3)}</td>
+          </tr>
+        `).join(``);
+      }
+
+      if (typeof Chart === `undefined`) return;
+
+      const c1 = getToken(`--data-1`);
+      const c2 = getToken(`--data-2`);
+      const c4 = getToken(`--data-4`);
+      const ink = getToken(`--on-surface`);
+      const muted = getToken(`--on-surface-variant`);
+      const grid = getToken(`--outline-variant`);
+      const mono = getToken(`--font-label`);
+
+      if (barCanvas) {
+        if (ldrBarChart) ldrBarChart.destroy();
+        ldrBarChart = new Chart(barCanvas, {
+          type: `bar`,
+          data: {
+            labels: enriched.map(d => `${d.label} (${d.ratio.toFixed(3)}×)`),
+            datasets: [
+              {
+                label: `1st Line xGF/60`,
+                data: enriched.map(d => d.l1),
+                backgroundColor: c1,
+                borderRadius: 2
+              },
+              {
+                label: `2nd Line xGF/60`,
+                data: enriched.map(d => d.l2),
+                backgroundColor: c2,
+                borderRadius: 2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: `top`,
+                align: `start`,
+                labels: { color: ink, font: { family: mono, size: 11 }, boxWidth: 12 }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: muted, font: { family: mono, size: 10 } } },
+              y: {
+                beginAtZero: true,
+                grid: { color: grid },
+                ticks: { color: muted, font: { family: mono, size: 11 } }
+              }
+            }
+          }
+        });
+      }
+
+      if (scatterCanvas) {
+        if (ldrScatterChart) ldrScatterChart.destroy();
+        ldrScatterChart = new Chart(scatterCanvas, {
+          type: `scatter`,
+          data: {
+            datasets: [
+              {
+                label: `Top 10 Disparity Teams`,
+                data: enriched.map(d => ({ x: d.ratio, y: d.finalExp, label: d.label, rank: d.finalRank })),
+                backgroundColor: c1,
+                pointRadius: 6,
+                pointHoverRadius: 8
+              },
+              {
+                type: `line`,
+                label: `Linear Trend (r = ${r.toFixed(3)})`,
+                data: [
+                  { x: 1.195, y: slope * 1.195 + intercept },
+                  { x: 1.370, y: slope * 1.370 + intercept }
+                ],
+                borderColor: c4,
+                borderWidth: 2,
+                borderDash: [5, 4],
+                pointRadius: 0,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: `top`,
+                align: `start`,
+                labels: { color: ink, font: { family: mono, size: 11 }, boxWidth: 12 }
+              },
+              tooltip: {
+                callbacks: {
+                  label: ctx => {
+                    const raw = ctx.raw;
+                    if (raw.label) {
+                      return `${raw.label} (#${raw.rank}): Ratio ${raw.x.toFixed(3)}×, Exp. Diff ${fmtSigned(raw.y, 3)}`;
+                    }
+                    return ctx.dataset.label;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                title: { display: true, text: `Disparity Ratio (1st / 2nd Line xGF/60)`, color: muted, font: { family: mono, size: 11 } },
+                grid: { color: grid },
+                ticks: { color: muted, font: { family: mono, size: 11 } }
+              },
+              y: {
+                title: { display: true, text: `Final Expected Goal Diff`, color: muted, font: { family: mono, size: 11 } },
+                grid: { color: grid },
+                ticks: { color: muted, font: { family: mono, size: 11 }, callback: v => fmtSigned(v, 2) }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    /* ========================================================================
+       6. PIPELINE STEPPER & INTERACTIVE PYTHON CODE VIEWER
+       ======================================================================== */
+    function selectPipelineStage(stageIdx) {
+      [0, 1, 2, 3].forEach(i => {
+        const el = document.getElementById(`pipe-step-${i}`);
+        if (el) el.classList.toggle(`active`, i === stageIdx);
+      });
+      const stageToModule = [0, 1, 1, 4];
+      const stageSearch = [``, `h_r_xg_pct`, `GridSearchCV`, `LogisticRegression`];
+      const searchEl = document.getElementById(`code-search`);
+      if (searchEl) searchEl.value = stageSearch[stageIdx];
+      selectCodeModule(stageToModule[stageIdx]);
+    }
+
+    function selectCodeModule(idx) {
+      state.codeModuleIndex = idx;
+      CODE_MODULES.forEach((_, i) => {
+        const tab = document.getElementById(`tab-${i}`);
+        if (tab) tab.classList.toggle(`active`, i === idx);
+      });
+      const mod = CODE_MODULES[idx];
+      const titleEl = document.getElementById(`code-module-title`);
+      const metaEl = document.getElementById(`code-module-meta`);
+      if (titleEl && mod) titleEl.textContent = mod.title;
+      if (metaEl && mod) metaEl.textContent = mod.meta;
+      renderCodeBody();
+    }
+
+    function highlightPythonLine(rawLine, searchTerm) {
+      const trimmed = rawLine.trim();
+      if (trimmed.startsWith(`#`)) {
+        let out = `<span class="tok-com">${escapeHtml(rawLine)}</span>`;
+        return applySearchHighlight(out, searchTerm);
+      }
+
+      let html = escapeHtml(rawLine);
+
+      /* Highlight strings */
+      html = html.replace(/('[^']*'|"[^"]*")/g, `<span class="tok-str">$1</span>`);
+      /* Highlight Python keywords */
+      html = html.replace(/\b(import|from|as|def|for|in|if|else|return|and|or|not)\b/g, `<span class="tok-kw">$1</span>`);
+      /* Highlight common ML classes / functions */
+      html = html.replace(/\b(GradientBoostingRegressor|GridSearchCV|LogisticRegression|StandardScaler|cross_val_predict|roc_auc_score)\b/g, `<span class="tok-fn">$1</span>`);
+
+      return applySearchHighlight(html, searchTerm);
+    }
+
+    function applySearchHighlight(htmlText, term) {
+      if (!term) return htmlText;
+      const safeTerm = term.replace(/[.*+?^${}()|[\]\\]/g, `\\$&`);
+      const regex = new RegExp(`(${safeTerm})(?![^<]*>)`, `gi`);
+      return htmlText.replace(regex, `<mark class="tok-match">$1</mark>`);
+    }
+
+    function renderCodeBody() {
+      const bodyEl = document.getElementById(`code-body`);
+      const searchEl = document.getElementById(`code-search`);
+      if (!bodyEl) return;
+
+      const mod = CODE_MODULES[state.codeModuleIndex];
+      if (!mod) return;
+      const term = searchEl ? searchEl.value.trim() : ``;
+      const lines = mod.code.split(`\n`);
+
+      bodyEl.innerHTML = lines.map((line, i) => {
+        const isMatch = term && line.toLowerCase().includes(term.toLowerCase());
+        return `
+          <div class="code-line ${isMatch ? `highlighted-line` : ``}">
+            <span class="line-num">${i + 1}</span>
+            <span class="line-text">${highlightPythonLine(line, term)}</span>
+          </div>
+        `;
+      }).join(``);
+    }
+
+    function copyCurrentCode() {
+      const mod = CODE_MODULES[state.codeModuleIndex];
+      const btn = document.getElementById(`copy-code-btn`);
+      if (!mod || !btn) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mod.code).then(() => {
+          btn.textContent = `Copied!`;
+          setTimeout(() => { btn.textContent = `Copy Code`; }, 1800);
+        }).catch(() => {
+          btn.textContent = `Selected`;
+        });
+      } else {
+        btn.textContent = `Copy unavailable`;
+      }
+    }
+
+    /* ========================================================================
+       7. INITIALIZATION
+       ======================================================================== */
+    document.addEventListener(`DOMContentLoaded`, () => {
+      populateSimulatorSelects();
+      renderMatchupList();
+      updateInspector();
+      renderRankingsChart();
+      renderRankingsTable();
+      renderLDRSection();
+      selectCodeModule(0);
+      if (typeof lucide !== `undefined` && lucide.createIcons) {
+        lucide.createIcons();
+      }
+    });
+  </script>
+</body>
+</html>
